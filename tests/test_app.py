@@ -218,6 +218,24 @@ def test_search_residual_text_does_not_reset_explore_controls(tmp_path, monkeypa
     assert at.query_params["period"] in ("5", ["5"])
 
 
+def test_compare_explains_shared_title_only_basis(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _write_corpus(tmp_path / "data" / "ectc.jsonl")
+    sparse = tmp_path / "data" / "imw.jsonl"
+    _write_corpus(sparse)
+    sparse.write_text("\n".join(json.dumps(dict(json.loads(line), abstract=None)) for line in sparse.read_text().splitlines()))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=120)
+    at.query_params.update(lang="en", conference="ectc", view="explore", section="compare")
+    at.run()
+    assert not at.exception
+    note = next(m.value for m in at.markdown if "Comparison basis" in m.value)
+    assert "Title only" in note and "ECTC 100.0%" in note and "IMW 0.0%" in note
+    at.multiselect[0].set_value([]).run()
+    assert not at.exception
+    note = next(m.value for m in at.markdown if "Comparison basis" in m.value)
+    assert "at least twice" in note and "IMW" not in note
+
+
 def test_failed_resolve_is_not_cached(tmp_path, monkeypatch):
     import paper_trends.fetch as fetch
     from paper_trends.openalex import OpenAlexError

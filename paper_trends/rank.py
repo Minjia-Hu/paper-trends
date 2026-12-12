@@ -47,6 +47,7 @@ class Ranking:
 
     def movers(self, k: int, min_total: int, rising: bool) -> list[tuple[str, float, float, float]]:
         rows = [(key, *self.momentum(key)) for key in self.by_year if self.total(key) >= min_total]
+        rows = [row for row in rows if (row[3] > 0 if rising else row[3] < 0)]
         rows.sort(key=lambda r: r[3], reverse=rising)
         return rows[:k]
 
@@ -134,6 +135,8 @@ def render_table(rk: Ranking, keys: list[str], width: int = 40) -> str:
 
 
 def render_movers(rk: Ranking, rows, title: str, width: int = 40) -> str:
+    if not rows:
+        return f"{title}\nNo qualifying entries."
     lines = [title, f"{rk.entity:<{width}} {'early':>7} {'late':>7} {'delta':>7}", "-" * (width + 24)]
     for k, e, l, d in rows:
         lines.append(f"{_short(rk.names[k], width):<{width}} {e:>7.1%} {l:>7.1%} {d:>+7.1%}")

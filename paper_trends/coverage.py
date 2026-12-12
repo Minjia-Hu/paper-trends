@@ -6,6 +6,18 @@ from statistics import median
 
 from .store import Record
 
+MIN_ABSTRACT_COVERAGE = 0.6
+
+
+def abstract_coverage(records: list[Record]) -> float | None:
+    """Fraction of dated papers with abstracts, or unknown for an empty period."""
+    total = with_abstract = 0
+    for record in records:
+        if record.get("publication_year"):
+            total += 1
+            with_abstract += bool(record.get("abstract"))
+    return with_abstract / total if total else None
+
 
 def period_decision(records: list[Record], span: int = 10, *, current_year: int | None = None) -> dict:
     """Prefer past years; skip suspicious trailing counts and delayed abstracts.
@@ -78,7 +90,7 @@ def coverage_details(records: list[Record], years: tuple[int, int], *, default_s
     gaps = [str(r["year"]) for r in rows if not r["papers"]]
     if gaps:
         notices.append("No cached records for " + ", ".join(gaps) + ". This may be a skipped edition or an indexing/query gap; it is not evidence of zero research output.")
-    if coverage < 0.6:
+    if coverage < MIN_ABSTRACT_COVERAGE:
         notices.append(f"Only {coverage:.1%} of selected records have abstracts. Report phrase trends use titles only and may miss subjects absent from titles; topic analysis still uses available titles and abstracts.")
     else:
         low = [f"{r['year']} ({r['coverage']:.1%})" for r in rows if r["coverage"] is not None and r["coverage"] < 0.9]

@@ -197,6 +197,36 @@ def test_resolve_roots_looks_up_missing_parents():
     assert client.calls == ["ids.openalex:I19820366"]
 
 
+def test_resolve_uses_current_calendar_year_and_respects_explicit_range(monkeypatch, capsys):
+    from datetime import date
+    from paper_trends import fetch, resolve
+
+    class NewYear(date):
+        @classmethod
+        def today(cls):
+            return cls(2031, 1, 1)
+
+    filters = []
+
+    class Client:
+        def count_by_year(self, query):
+            filters.append(query)
+            return {2020: 100}
+
+        def get(self, endpoint, params):
+            filters.append(params["filter"])
+            return {"results": [{"doi": "10.1109/dac.2020.1", "primary_location": {"raw_source_name": "DAC"}}]}
+
+    monkeypatch.setattr(fetch, "date", NewYear)
+    monkeypatch.setattr(resolve, "OpenAlex", Client)
+    assert resolve.main(["DAC"]) == 0
+    assert "2016-2031" in capsys.readouterr().out
+    assert len(filters) == 2 and all(f.endswith("publication_year:2016-2031") for f in filters)
+    filters.clear()
+    fetch.resolve_venue(Client(), "DAC", (2019, 2020))
+    assert len(filters) == 2 and all(f.endswith("publication_year:2019-2020") for f in filters)
+
+
 def test_resolve_venue_acronym_and_name():
     from paper_trends.fetch import resolve_venue, strip_decoration
 

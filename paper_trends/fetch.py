@@ -6,7 +6,7 @@ import html
 import re
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -224,7 +224,12 @@ def _prefix_of(doi: str | None) -> str | None:
     return m.group(1) if m else None
 
 
-def resolve_venue(client: OpenAlex, text: str, years: tuple[int, int] = (2016, 2025)) -> dict[str, Any] | None:
+def default_fetch_years() -> tuple[int, int]:
+    """Calendar window shared by venue estimates and app fetches."""
+    return 2016, date.today().year
+
+
+def resolve_venue(client: OpenAlex, text: str, years: tuple[int, int] | None = None) -> dict[str, Any] | None:
     """Turn what a person typed — an acronym ("DAC") or a name — into something fetchable.
 
     Acronyms are tried as IEEE-style DOI prefixes (10.1109/dac, 10.23919/dac) and the
@@ -234,7 +239,7 @@ def resolve_venue(client: OpenAlex, text: str, years: tuple[int, int] = (2016, 2
     text = text.strip()
     if not text:
         return None
-    yf = f",publication_year:{years[0]}-{years[1]}"
+    yf = year_filter(years or default_fetch_years())
     is_acronym = " " not in text and len(text) <= 12
 
     if is_acronym:

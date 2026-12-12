@@ -16,6 +16,27 @@ def test_term_shares_and_shared_risers():
     assert [t for t, _ in common] == ["ai"]  # chiplet rises only in A, cmos falls only in B
 
 
+def test_comparison_uses_lowest_nonempty_coverage_in_either_order():
+    full = [dict(_rec(2019, "solder"), abstract="hybrid bonding hybrid bonding")] * 5
+    boundary = full[:3] + [_rec(2019, "solder")] * 2
+    sparse = boundary[1:]
+    for corpora in ({"A": full, "B": sparse}, {"B": sparse, "A": full}):
+        trends = trends_for(corpora, background=None)
+        assert {kt.text_mode for kt in trends.values()} == {"title"}
+        assert term_shares(trends, ["hybrid bonding"])[0]["papers"] == 0
+        explicit = trends_for(corpora, text="title+abstract", background=None)
+        assert term_shares({"A": explicit["A"]}, ["hybrid bonding"])[0]["papers"] == 5
+    trends = trends_for({"A": full, "B": boundary, "C": []}, background=None)
+    assert {kt.text_mode for kt in trends.values()} == {"title+abstract"}
+
+
+def test_shared_risers_need_observations_in_both_calendar_halves():
+    a = [_rec(2016, "solder"), _rec(2025, "chiplet")]
+    b = [_rec(2023, "solder"), _rec(2025, "chiplet")]
+    trends = trends_for({"A": a, "B": b}, min_total=1, background=None)
+    assert shared_risers(trends, min_total=1) == []
+
+
 def test_comparison_normalizes_hyphens_and_corpus_acronyms():
     a = [_rec(2020, "High-bandwidth memory (HBM) through-silicon via (TSV)")] * 3
     b = [_rec(2020, "High bandwidth memory through silicon via")] * 3
@@ -29,6 +50,27 @@ def test_comparison_normalizes_hyphens_and_corpus_acronyms():
     assert by_key[("A", terms[1])] == 3
     assert by_key[("B", terms[1])] == 0
     assert term_shares(trends, ["HBM"])[0]["papers"] == 3
+
+
+def test_compare_cli_selects_text_after_year_filter_and_respects_override(tmp_path, capsys):
+    from paper_trends.compare import main
+    from paper_trends.store import write_jsonl
+
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    full = [dict(_rec(2021, "solder"), abstract="hybrid bonding hybrid bonding")] * 3
+    write_jsonl(full, a)
+    write_jsonl(full + [_rec(2020, "solder")] * 5, b)
+    args = [str(a), str(b), "--term", "hybrid bonding"]
+    assert main(args) == 0
+    result = capsys.readouterr()
+    assert "Text: title |" in result.err and "b 37.5%" in result.err
+    assert "100.0%" not in result.out
+    assert main([*args, "--text", "title+abstract"]) == 0
+    assert "100.0%" in capsys.readouterr().out
+    assert main([*args, "--years", "2021"]) == 0
+    assert "Text: title+abstract" in capsys.readouterr().err
+    assert main([*args, "--years", "2021", "--text", "title"]) == 0
+    assert "100.0%" not in capsys.readouterr().out
 
 
 def test_compare_cli_normalization_and_empty_range(tmp_path, capsys):

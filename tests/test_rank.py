@@ -39,6 +39,18 @@ def test_ranking_totals_and_citations():
     assert rk.share(tsmc, 2021) == 0.5
 
 
+def test_movers_exclude_flat_and_opposite_changes():
+    steady = ("alice", "Intel", "US")
+    records = [_paper(2020, 0, steady, ("bob", "TSMC", "TW")),
+               _paper(2021, 0, steady, ("carol", "IMEC", "BE"))]
+    for entity in ("institution", "author", "country"):
+        rk = compute_ranking(records, entity)
+        assert [d for *_, d in rk.movers(10, 1, rising=True)] == [1.0]
+        assert [d for *_, d in rk.movers(10, 1, rising=False)] == [-1.0]
+        assert not rk.movers(10, 2, rising=True)
+        assert not rk.movers(10, 2, rising=False)
+
+
 def test_raw_affiliation_fallback():
     rec = _paper(2020, 0, ("eve", None, None))
     assert list(entities_of(rec, "institution").values()) == ["Unknown Lab"]

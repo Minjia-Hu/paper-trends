@@ -84,6 +84,7 @@
 {% if r.has_trends %}<section id="trends">
   <h2>{{ _('How the conversation changed') }}</h2>
   <p class="lede">{% if lang == 'zh' %}按符合以下规则的论文占比统计：{{ '关键词出现在标题中（该会议摘要较少）' if r.text_mode == 'title' else '关键词出现在标题中，或在摘要中至少出现两次' }}。每组相关词形展示一个代表词，其他变体列于下方。按前半时段（{{ r.year_range[0] }}–{{ r.split_year - 1 }}）到后半时段（{{ r.split_year }}–{{ r.year_range[1] }}）的占比增幅排名。{% else %}Share of papers matching the counting rule: {{ "the phrase appears in the title (abstracts are sparse for this venue)" if r.text_mode == "title" else "the phrase appears in the title or more than once in the abstract" }}. One phrase per family — variants such as “wafer hybrid bonding” are listed under it. Ranked by the gain between the first half of the period ({{ r.year_range[0] }}–{{ r.split_year - 1 }}) and the second ({{ r.split_year }}–{{ r.year_range[1] }}).{% endif %}</p>
+  {% if r.rising %}
   <h3 class="section-label">{{ _('What is rising') }}</h3>
   <div class="grid">
   {% for t in r.rising[:4] %}
@@ -95,6 +96,8 @@
     </figure>
   {% endfor %}
   </div>
+  {% endif %}
+  {% if r.falling %}
   <h3 class="section-label fading-label">{{ _('What is fading') }}</h3>
   <p class="section-note">{{ _('A falling share measures a change in vocabulary, not necessarily a decline in the technique’s use.') }}</p>
   <div class="grid">
@@ -107,6 +110,9 @@
     </figure>
   {% endfor %}
   </div>
+  {% elif not r.rising %}
+  <p class="section-note">{{ _('No qualifying phrases gained or lost share.') }}</p>
+  {% endif %}
   {% if r.emerging %}<h3 class="section-label">{{ _('New vocabulary') }}</h3>
   <p class="lede">{% if lang == 'zh' %}这些词在 {{ r.split_year }} 年前几乎未出现，后半时段的论文占比达到至少 1%。✚ 标记首次出现的年份。{% else %}Phrases that were almost absent before {{ r.split_year }} and now appear in at least one paper in a hundred. ✚ marks the first year a phrase shows up.{% endif %}</p>
   <figure style="max-width: 760px">
@@ -120,7 +126,7 @@
 
 {% if r.topics %}<section id="topics">
   <h2>{{ _("How the field's topics shifted") if r.has_trends else _("Topics in the selected year") }}</h2>
-  <p class="lede">{{ r.topic_sentence }}</p>
+  {% if r.topic_sentence %}<p class="lede">{{ r.topic_sentence }}</p>{% endif %}
   {% if r.has_trends %}<figure class="wide">
     <figcaption><span class="headline">{{ _('Share of papers by dominant topic') }}</span><span class="sub">{{ _('Topics fitted with NMF on titles and abstracts; each paper assigned to its strongest topic. Smaller topics folded into “Other”.') }}</span></figcaption>
     <div class="viz" id="fig-topics"></div>

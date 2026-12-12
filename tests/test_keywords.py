@@ -27,7 +27,10 @@ def test_rising_and_falling():
     falling = [t for t, *_ in kt.falling(5, min_total=1)]
     assert rising[0] in {"hybrid", "hybrid bonding"}
     assert falling[0] in {"wire", "wire bonding"}
+    assert set(rising) <= {"hybrid", "hybrid bonding"}
+    assert set(falling) <= {"wire", "wire bonding"}
     assert kt.momentum("solder")[2] == 0.0
+    assert not kt.rising(5, min_total=4) and not kt.falling(5, min_total=4)
 
 
 def test_abstract_coverage_reported():

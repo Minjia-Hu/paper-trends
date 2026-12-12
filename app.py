@@ -17,8 +17,8 @@ from paper_trends.branding import FAVICON, logo_svg
 from paper_trends.i18n import language, tr, chart_labels, field_label
 from paper_trends.report import charts
 from paper_trends.background import field_of
-from paper_trends.coverage import coverage_details, default_period
-from paper_trends.fetch import coverage_table, fetch_conference, resolve_venue
+from paper_trends.coverage import abstract_coverage, coverage_details, default_period
+from paper_trends.fetch import coverage_table, default_fetch_years, fetch_conference, resolve_venue
 from paper_trends.keywords import compute_trends
 from paper_trends.openalex import OpenAlex, OpenAlexError
 from paper_trends.rank import ENTITIES, compute_ranking
@@ -31,7 +31,7 @@ from paper_trends.topics import InsufficientTopicData, compute_nmf, compute_open
 
 DATA_DIR = Path("data")
 from paper_trends.presets import PRESETS
-FETCH_YEARS = (2016, 2026)
+FETCH_YEARS = default_fetch_years()
 
 st.set_page_config(page_title="paper-trends", page_icon=str(FAVICON), layout="wide", initial_sidebar_state="collapsed")
 LANG = language(st.query_params.get("lang"), st.context.headers.get("Accept-Language", ""))
@@ -201,10 +201,15 @@ def cached_topics(path: str, mtime: float, years: tuple[int, int], method: str, 
     return _cached_topics(path, mtime, years, method, n_topics, extra_stop, analysis_version())
 
 
+@st.cache_data(show_spinner=False, max_entries=64)
+def cached_abstract_coverage(path: str, mtime: float, years: tuple[int, int]) -> float | None:
+    return abstract_coverage(filter_years(load_records(path, mtime), years))
+
+
 @st.cache_data(show_spinner=t("Looking the conference up in OpenAlex…"), ttl=3600, max_entries=128)
-def cached_resolve(text: str) -> dict | None:
+def cached_resolve(text: str, years: tuple[int, int]) -> dict | None:
     """Use conservative short-name and DOI-prefix matching (resolver revision 2)."""
-    return resolve_venue(OpenAlex(), text)
+    return resolve_venue(OpenAlex(), text, years=years)
 
 
 @st.cache_resource(show_spinner=False, max_entries=4)
@@ -418,7 +423,7 @@ if preset:
     query, doi_prefixes, slug = preset["query"], preset["doi_prefixes"], preset["slug"]
 elif custom_q:
     try:
-        resolved = cached_resolve(custom_q) or {}
+        resolved = cached_resolve(custom_q, FETCH_YEARS) or {}
     except OpenAlexError as exc:
         st.markdown(f'<div class="pt-note">{escape(t("Unable to look up this conference. Details: {error}", error=str(exc)))}</div>', unsafe_allow_html=True)
         resolved = {}
@@ -444,7 +449,10 @@ if not records:
                     run_fetch(query, doi_prefixes, slug)
     elif slug:
         if custom_q and resolved:
-            meta = t("About {count:,} papers since 2016", count=resolved['n_papers']) + ((" · DOI 前缀 " if LANG == 'zh' else " · DOI prefix ") + ' '.join(resolved['doi_prefixes']) if resolved.get("doi_prefixes") else "") + t(" · not on this machine yet")
+            meta = t("About {count:,} papers in {start}–{end}", count=resolved["n_papers"], start=FETCH_YEARS[0], end=FETCH_YEARS[1])
+            if resolved.get("doi_prefixes"):
+                meta += (" · DOI 前缀 " if LANG == "zh" else " · DOI prefix ") + " ".join(resolved["doi_prefixes"])
+            meta += t(" · not on this machine yet")
             warn = ""
             if resolved.get("ambiguous"):
                 warn = '<div class="warn"><b>' + t("Shared prefix.") + '</b> ' + t("This DOI prefix is used by several venues: ") + "; ".join(f"{escape(n)} ({sh:.0%})" for n, sh in resolved["candidates"]) + t(". The fetch will include all of them.") + '</div>'
@@ -722,34 +730,48 @@ with st.container(key="explore_body"):
         if len(cov_y) < 2:
             st.info(t("Changes in share need at least two years."))
             st.stop()
-        r, f = st.columns(2)
-        r.markdown('<h2 class=\"pt-h2\">' + t("Gaining share") + '</h2>', unsafe_allow_html=True)
-        with r:
-            html_table(frames.ranking_movers(rk, rk.movers(10, 10, rising=True)), pct=["early", "late", "delta"], signed=["delta"])
-        f.markdown('<h2 class=\"pt-h2\">' + t("Losing share") + '</h2>', unsafe_allow_html=True)
-        with f:
-            html_table(frames.ranking_movers(rk, rk.movers(10, 10, rising=False)), pct=["early", "late", "delta"], signed=["delta"])
+        for col, rising in zip(st.columns(2), (True, False)):
+            with col:
+                h2("Gaining share" if rising else "Losing share")
+                movers = rk.movers(10, 10, rising=rising)
+                if movers:
+                    html_table(frames.ranking_movers(rk, movers), pct=["early", "late", "delta"], signed=["delta"])
+                else:
+                    st.caption(t("No matching changes among entries with at least 10 papers."))
         note("A paper counts once per entity (full counting). Institution ids come from OpenAlex affiliation matching, which is imperfect: treat close ranks as ties.")
 
     if section == "compare":
         section_head("Compare conferences", "Compare the share of the same phrase across conferences.")
         local = {k: v for k, v in PRESETS.items() if v["slug"] != slug and corpus_path(v["slug"]).exists()}
-        text_mode = "title+abstract" if cov_y["abstracts"].sum() / max(len(recs), 1) >= 0.6 else "title"
         with st.container(key="explore_controls"):
             others = st.multiselect(t("Compare with"), list(local), default=list(local)[:2], format_func=lambda k: " · ".join(t(part) for part in k.split(" — ")[0].split(" · ")))
-            kt_here = cached_keywords(path, mtime, years, text_mode, (2, 3), extra_stop, "topical", True)   # comparisons keep cross-field phrases
-            default_terms = [t for t, *_ in kt_here.rising(4, min_total=10)]
-            cmp_terms = st.multiselect(t("Terms"), kt_here.top_terms(300), default=default_terms, key="cmp_terms")
+            sources = {}
+            coverage = {display_name: abstract_coverage(recs)}
+            for k in others:
+                other_slug = local[k]["slug"]
+                cp = corpus_path(other_slug)
+                name = SHORT[other_slug]
+                sources[name] = (str(cp), cp.stat().st_mtime)
+                coverage[name] = cached_abstract_coverage(*sources[name], years)
+            text_mode = compare.comparison_text_mode(coverage)
+            kt_here = cached_keywords(path, mtime, years, text_mode, (2, 3), extra_stop, "topical", True)
+            top_terms = kt_here.top_terms(300)
+            default_terms = [term for term, *_ in kt_here.rising(4, min_total=10)] or top_terms[:4]
+            options = list(dict.fromkeys(default_terms + top_terms))
+            cmp_terms = st.multiselect(t("Terms"), options, default=default_terms, key="cmp_terms")
+        basis = t("Title only (abstract coverage below 60% in at least one conference)." if text_mode == "title"
+                  else "Phrase in the title or at least twice in the abstract.")
+        details = " · ".join(f"{name} {c:.1%}" if c is not None else f"{name} —" for name, c in coverage.items())
         st.markdown(
             f'<p class="pt-method-note"><b>{escape(t("Comparison basis"))}</b>'
-            f'{escape(t("Same years, text range and counting rule; missing editions remain missing."))} '
-            f'{escape(t("Only conferences with cached data are available."))}</p>', unsafe_allow_html=True,
+            f'{escape(basis)} {escape(t("Missing editions remain missing."))} '
+            f'{escape(t("Only conferences with cached data are available."))}<br>'
+            f'{escape(t("Abstract coverage"))} · {escape(details)}</p>', unsafe_allow_html=True,
         )
         if others and cmp_terms:
-            trends = {SHORT.get(slug, query): kt_here}
-            for k in others:
-                cp = corpus_path(local[k]["slug"])
-                trends[k.split(" — ")[0].split("· ")[-1]] = cached_keywords(str(cp), cp.stat().st_mtime, years, text_mode, (2, 3), extra_stop, "topical", True)
+            trends = {display_name: kt_here}
+            for name, source in sources.items():
+                trends[name] = cached_keywords(*source, years, text_mode, (2, 3), extra_stop, "topical", True)
             df = pd.DataFrame(compare.term_shares(trends, cmp_terms, years=list(range(years[0], years[1] + 1))))
             names = list(trends)
             yrs = sorted(df["year"].unique().tolist())
@@ -763,7 +785,7 @@ with st.container(key="explore_body"):
             wide.columns = [str(c) for c in wide.columns]
             ycols = [c for c in wide.columns if c.isdigit()]
             html_table(wide, pct=ycols)
-            common = compare.shared_risers(trends, k=12)
+            common = compare.shared_risers(trends, k=12, years=years)
             if common:
                 h2("Rising everywhere")
                 html_table(pd.DataFrame([{"term": t, **{n: d for n, d in ds.items()}} for t, ds in common]), pct=names, signed=names)

@@ -27,6 +27,21 @@ def _corpus():
     return recs
 
 
+def test_flat_report_has_no_directional_headings_or_claims():
+    from paper_trends.report.render import render_page
+
+    records = [dict(rec, publication_year=y, id=f"{y}-{i}")
+               for y in (2020, 2021) for i, rec in enumerate(_corpus()[:30])]
+    report = build_report(records, name="Stable", slug="test", years=(2020, 2021), n_topics=2)
+    assert not report["rising"] and not report["falling"]
+    assert len(report["glance"]) == 1
+    assert "unchanged" in report["topic_sentence"]
+    html = render_page(report)
+    assert "What is rising" not in html and "What is fading" not in html
+    assert "No qualifying phrases" in html
+    assert "没有符合统计条件" in render_page(report, lang="zh")
+
+
 def test_growth_sentence():
     assert growth_sentence({2016: 100, 2017: 100, 2018: 100, 2019: 100}) == "output has been flat, between 100 and 100 papers a year"
     assert "growing" in growth_sentence({2016: 100, 2017: 110, 2018: 130, 2019: 150})

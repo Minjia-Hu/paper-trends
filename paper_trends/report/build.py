@@ -250,7 +250,7 @@ def build_report(records: list[Record], *, name: str, slug: str, years: tuple[in
             bits.append(f"{inst.names[k]} gained the most share among institutions ({_pct(e)} → {_pct(l)})")
         if country_gainer:
             k, e, l, _ = country_gainer
-            bits.append(f"{country_name(country.names[k])} among countries ({_pct(e)} → {_pct(l)})")
+            bits.append(f"{country_name(country.names[k])} gained the most share among countries ({_pct(e)} → {_pct(l)})")
         glance.append("; ".join(bits) + ".")
     if emerging:
         glance.append("New vocabulary: " + ", ".join(show(row[0]) for row, _ in emerging[:4]) + ".")
@@ -258,10 +258,15 @@ def build_report(records: list[Record], *, name: str, slug: str, years: tuple[in
     topic_sentence = "Topic mix in the selected year; no comparison over time is available."
     if topic_moves and has_trends:
         loser, gainer = topic_moves[0], topic_moves[-1]
-        topic_sentence = (
-            f"“{gainer[0]}” grew from {_pct(gainer[1])} to {_pct(gainer[2])} of papers, "
-            f"while “{loser[0]}” fell from {_pct(loser[1])} to {_pct(loser[2])}."
-        )
+        if loser[3] < 0 < gainer[3]:
+            topic_sentence = (
+                f"“{gainer[0]}” grew from {_pct(gainer[1])} to {_pct(gainer[2])} of papers, "
+                f"while “{loser[0]}” fell from {_pct(loser[1])} to {_pct(loser[2])}."
+            )
+        elif loser[3] == gainer[3] == 0:
+            topic_sentence = "Topic shares were unchanged between the two halves of the period."
+        else:
+            topic_sentence = ""
 
     # institution × topic: who specialises, measured against the conference as a whole
     heat_keys = inst_top[:12]

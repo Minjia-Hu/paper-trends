@@ -114,10 +114,9 @@ class KeywordTrends:
             if self.total(t) < min_total:
                 continue
             e, l, d = self.momentum(t)
-            rows.append((t, e, l, d))
+            if (reverse and d > 0) or (not reverse and d < 0):
+                rows.append((t, e, l, d))
         rows.sort(key=lambda r: (r[3], r[0]), reverse=reverse)
-        if reverse:
-            rows.sort(key=lambda r: -r[3])
         return rows[:k]
 
 
@@ -401,6 +400,8 @@ def render_emerging(rows: list[tuple[str, int, float, float]], title: str, show=
 
 
 def render_momentum(rows: list[tuple[str, float, float, float]], title: str, variants: dict[str, list[str]] | None = None, show=str) -> str:
+    if not rows:
+        return f"{title}\nNo qualifying phrases."
     w = max((len(show(r[0])) for r in rows), default=10)
     lines = [title, f"{'term':<{w}} {'early':>7} {'late':>7} {'delta':>7}", "-" * (w + 24)]
     for t, e, l, d in rows:

@@ -5,6 +5,7 @@ from functools import cached_property
 from pathlib import Path
 
 from ..background import field_of
+from ..coverage import MIN_ABSTRACT_COVERAGE, abstract_coverage
 from ..keywords import KeywordTrends, compute_trends, display_form, group_families, hyphen_forms
 from ..rank import Ranking, compute_ranking
 from ..store import Record
@@ -61,10 +62,10 @@ def analyze_corpus(records: list[Record], *, slug: str, n_topics: int = 8,
     result by corpus revision, selected years and analysis settings.
     """
     records = [r for r in records if r.get("publication_year")]
-    if not records:
+    coverage = abstract_coverage(records)
+    if coverage is None:
         raise ValueError("No papers with a publication year in the selected period.")
-    coverage = sum(bool(r.get("abstract")) for r in records) / len(records)
-    text_mode = "title+abstract" if coverage >= 0.6 else "title"
+    text_mode = "title+abstract" if coverage >= MIN_ABSTRACT_COVERAGE else "title"
     kt = compute_trends(records, text=text_mode, n_min=2, n_max=3,
                         stopwords=stopwords, field=field_of(slug), retain_tokens=True)
     forms = hyphen_forms(records, text=text_mode)
