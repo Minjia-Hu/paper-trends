@@ -241,6 +241,8 @@ def test_failed_resolve_is_not_cached(tmp_path, monkeypatch):
     from paper_trends.openalex import OpenAlexError
 
     monkeypatch.chdir(tmp_path)
+    # Construct the client without a developer's .env before the mocked lookup.
+    monkeypatch.setenv("OPENALEX_MAILTO", "test@example.com")
     calls = []
 
     def lookup(*args, **kwargs):
