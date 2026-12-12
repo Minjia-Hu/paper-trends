@@ -103,7 +103,7 @@ uv run python -m paper_trends report data/ectc.jsonl --name "Electronic Componen
 ```
 
 Renders one concise static page per conference in an editorial layout: a few sentences
-at a glance, four leading rising and fading phrases, new vocabulary, topic evolution,
+at a glance, up to four rising and four fading phrases, new vocabulary, topic evolution,
 and publishing geography with institution and country rankings. Method details and the
 remaining topic labels stay available without occupying the main reading path. Pass
 several corpora to get a linked set with an index page. The pages are plain HTML + CSS
@@ -140,6 +140,8 @@ conferences, and export filtered papers. Explore starts with the report's period
 counting rule; its filters apply to the curve, evidence and CSV together. Fetched data is cached under `data/`; a DOI prefix for a custom venue and extra
 stopwords live under **Options**.
 
+The app fetches papers from 2016 through the current year. Conference search and
+the CLI `resolve` command estimate paper counts over the same period.
 The default report period is the last ten years ending before the current calendar
 year. It also skips trailing years with fewer than 20% of the preceding three observed
 editions' typical paper count, or delayed abstracts at a venue that normally has them.
@@ -378,7 +380,13 @@ uv run python -m paper_trends compare data/ectc.jsonl data/iedm.jsonl data/isscc
 uv run python -m paper_trends compare data/ectc.jsonl data/iedm.jsonl --term "hybrid bonding" --term chiplet
 ```
 
-Without `--term` it lists phrases rising in *every* corpus. Here phrases common to many
+Explore and the CLI show abstract coverage for each conference in the selected period.
+If any conference with papers has less than 60% coverage, all conferences use titles
+only. Otherwise a phrase must appear in the title or at least twice in the abstract.
+The CLI defaults to `--text auto`. You can override it with `--text title` or `--text title+abstract`.
+
+Without `--term` it lists phrases rising in *every* corpus. All venues use the same
+calendar split and need data in both halves. Here phrases common to many
 fields are kept, since what venues share is the point. Packaging (ECTC), devices (IEDM)
 and circuits (ISSCC), 2016–2025:
 
@@ -514,7 +522,8 @@ the years (VLSI Symposium has used ten) takes several `--doi-prefix` flags.
    is reviewed boilerplate and occurs in at least 1% of papers in three other fields;
    cross-field technical phrases remain eligible.
 3. **Rising / falling** = pooled share in the second half of the year range minus the
-   first half, with a minimum-paper threshold. Fragments that almost always sit inside a
+   first half, with a minimum-paper threshold. Phrase and entity rankings omit unchanged
+   shares and leave a direction empty if nothing qualifies. Fragments that almost always sit inside a
    longer phrase are folded into it, and the lists show one phrase per family.
 4. **Topics** are NMF on TF-IDF of titles + abstracts with a fixed seed; labels are the
    top terms, phrases preferred. OpenAlex's own topic labels are available as an

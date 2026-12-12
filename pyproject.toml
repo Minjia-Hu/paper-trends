@@ -1,6 +1,6 @@
 [project]
 name = "paper-trends"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fetch and analyze publication trends for any academic conference via OpenAlex"
 readme = "README.md"
 license = "MIT"

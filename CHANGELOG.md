@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## [0.1.1](https://github.com/Minjia-Hu/paper-trends/releases/tag/v0.1.1) — 2026-12-13
 
+- Rising and falling lists now include only genuine gains and losses in paper
+  share. Small datasets can have fewer entries or an empty list.
+- Conference lookup and app fetches now cover 2016 through the current year.
+  Default reports still prefer past editions to limit partial-year effects.
+- Compare conferences with a common calendar split and a shared counting rule.
+  Explore and the CLI show abstract coverage per venue. Below 60% in any
+  nonempty venue, all use titles only. The CLI accepts explicit `--text` overrides.
+- Update the locked versions of pandas, pytest, Ruff and jsdom.
 - Exclude workshop sources from main-conference searches even when OpenAlex source
   naming forces a fallback to substring matching. Also reject records with explicit
   workshop provenance in raw venue names or CVF/DBLP workshop URLs, even when their

@@ -6,8 +6,8 @@ authors:
   - family-names: Hu
     given-names: Minjia
 license: MIT
-version: 0.1.0
-date-released: "2026-11-01"
+version: 0.1.1
+date-released: "2026-12-13"
 repository-code: "https://github.com/Minjia-Hu/paper-trends"
 abstract: >-
   Fetches a conference's paper metadata from OpenAlex and reports keyword trends,
